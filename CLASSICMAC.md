@@ -27,8 +27,8 @@ speed).
 
 - 68k: runs in Basilisk II (Quadra 650 ROM, 68040, Mac OS 7.6)
   through the intro and menus, with keys, in 4 MB of game memory.
-  Too slow: a third of real time in the intro, much less in busy
-  screens. No sound yet.
+  Too slow to use on most 68k Macs: the intro keeps up, but menus and
+  gameplay run at a fraction of real time on a 68040. No sound yet.
 - PowerPC and Carbon: not built yet.
 
 It found three Retro68 bugs so far (far branches, Elf2Mac data

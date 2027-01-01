@@ -355,7 +355,10 @@ impl Bus for Hw {
             if let Some(w) = self.wlog.as_mut() {
                 w.push((a, 2));
             }
-            self.ram[i..i + 2].copy_from_slice(&v.to_le_bytes());
+            // byte stores: copy_from_slice is a memcpy call on 68k
+            let [b0, b1] = v.to_le_bytes();
+            self.ram[i] = b0;
+            self.ram[i + 1] = b1;
             return;
         }
         self.wr8(a, v as u8);
@@ -386,7 +389,11 @@ impl Bus for Hw {
             if let Some(w) = self.wlog.as_mut() {
                 w.push((a, 4));
             }
-            self.ram[i..i + 4].copy_from_slice(&v.to_le_bytes());
+            let [b0, b1, b2, b3] = v.to_le_bytes();
+            self.ram[i] = b0;
+            self.ram[i + 1] = b1;
+            self.ram[i + 2] = b2;
+            self.ram[i + 3] = b3;
             return;
         }
         self.wr16(a, v as u16);

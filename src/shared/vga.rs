@@ -53,6 +53,11 @@ pub struct Vga {
     pub text: Vec<u8>,
     /// optional per-frame hash log (frame number, hash) recorded at render time
     pub frame_log: Option<Vec<(u64, u64)>>,
+    /// render `front` only when asked (render_if_stale), not at every
+    /// retrace: for slow machines that draw fewer frames than the game
+    /// makes. Not with a frame log.
+    pub lazy: bool,
+    stale: bool,
 }
 
 const MODE3_CRTC: [u8; 25] = [
@@ -142,6 +147,8 @@ impl Vga {
             last_frame_no: 0,
             frame_count: 0,
             frame_ready: false,
+            lazy: false,
+            stale: false,
             front: Frame { width: 320, height: 200, pixels: vec![0; 320 * 200], palette: [0; 256], text_mode: true },
             shown_start: 0,
             retrace_polls: 0,
@@ -520,7 +527,7 @@ impl Vga {
     /// Render the current frame again (same frame number), replacing its
     /// logged hash
     fn rerender(&mut self) {
-        self.render();
+        self.frame_render();
         if let Some(log) = self.frame_log.as_mut() {
             let f = &self.front;
             let mut h: u64 = 0xcbf29ce484222325;
@@ -622,7 +629,7 @@ impl Vga {
         let fno = (now - self.epoch - rs) / self.frame_ns + 1;
         if fno != self.last_frame_no {
             self.last_frame_no = fno;
-            self.render();
+            self.frame_render();
             self.frame_count += 1;
             self.frame_ready = true;
             if let Some(log) = self.frame_log.as_mut() {
@@ -640,6 +647,24 @@ impl Vga {
     }
 
     // ---------------- rendering ----------------
+    /// A retrace: render now, or mark `front` stale when lazy.
+    fn frame_render(&mut self) {
+        if self.lazy && self.frame_log.is_none() {
+            self.shown_start = self.crtc_start();
+            self.stale = true;
+        } else {
+            self.render();
+        }
+    }
+
+    /// Lazy mode: bring `front` up to date before showing it.
+    pub fn render_if_stale(&mut self) {
+        if self.stale {
+            self.stale = false;
+            self.render();
+        }
+    }
+
     pub fn render(&mut self) {
         self.shown_start = self.crtc_start();
         let pal = self.palette_rgb();
@@ -658,12 +683,14 @@ impl Vga {
         let start = ((c[0x0C] as u32) << 8 | c[0x0D] as u32) + ((c[8] as u32 >> 5) & 3);
         let dword = c[0x14] & 0x40 != 0;
         let byte_mode = c[0x17] & 0x40 != 0;
-        let (step, amul) = if dword {
-            (c[0x13] as u32 * 8, 4)
+        // amul (1, 2 or 4) as a shift: no multiply per pixel (the
+        // 68000 has no 32-bit one)
+        let (step, ash) = if dword {
+            (c[0x13] as u32 * 8, 2)
         } else if byte_mode {
-            (c[0x13] as u32 * 2, 1)
+            (c[0x13] as u32 * 2, 0)
         } else {
-            (c[0x13] as u32 * 4, 2)
+            (c[0x13] as u32 * 4, 1)
         };
         let ov = c[7] as u32;
         let lc = c[0x18] as u32 | ((ov >> 4) & 1) << 8 | ((c[9] as u32 >> 6) & 1) << 9;
@@ -688,16 +715,28 @@ impl Vga {
             let row = &mut f.pixels[y * width..(y + 1) * width];
             if mode256 {
                 let px_shift = pan / 2;
-                for x in 0..width {
-                    let px = x as u32 + px_shift;
-                    let o = (addr + (px >> 2) * amul) & 0xFFFF;
-                    row[x] = self.planes[o as usize][(px & 3) as usize];
+                if px_shift & 3 == 0 {
+                    // whole plane entries: 4 pixels at a time
+                    let g0 = px_shift >> 2;
+                    for (g, out) in row.chunks_exact_mut(4).enumerate() {
+                        let o = (addr + ((g as u32 + g0) << ash)) & 0xFFFF;
+                        // an array store, not copy_from_slice: that is a
+                        // memcpy call on 68k
+                        let out: &mut [u8; 4] = out.try_into().unwrap();
+                        *out = self.planes[o as usize];
+                    }
+                } else {
+                    for x in 0..width {
+                        let px = x as u32 + px_shift;
+                        let o = (addr + ((px >> 2) << ash)) & 0xFFFF;
+                        row[x] = self.planes[o as usize][(px & 3) as usize];
+                    }
                 }
             } else {
                 // 16-color planar
                 for x in 0..width {
                     let px = x as u32 + pan;
-                    let o = ((addr + px / 8 * amul) & 0xFFFF) as usize;
+                    let o = ((addr + ((px / 8) << ash)) & 0xFFFF) as usize;
                     let bit = 7 - (px & 7);
                     let mut ci = 0u8;
                     for p in 0..4 {

@@ -174,10 +174,15 @@ fn verifiable_now(m: &mut Machine, name: &str) -> bool {
 
 /// Debug aid: `JAZZ_WATCH=off` (hex DGROUP offset) logs every change of
 /// that byte with the virtual time and where it was seen (hook or CS:IP).
-pub fn watch(m: &mut Machine, ctx: &str) {
+/// The JAZZ_WATCH offset, if set.
+fn watch_off() -> Option<u16> {
     static W: std::sync::OnceLock<Option<u16>> = std::sync::OnceLock::new();
+    *W.get_or_init(|| std::env::var("JAZZ_WATCH").ok().and_then(|v| u16::from_str_radix(&v, 16).ok()))
+}
+
+pub fn watch(m: &mut Machine, ctx: &str) {
     static LAST: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(-1);
-    let Some(off) = *W.get_or_init(|| std::env::var("JAZZ_WATCH").ok().and_then(|v| u16::from_str_radix(&v, 16).ok())) else { return };
+    let Some(off) = watch_off() else { return };
     if m.hle.seg_bases.len() < 11 {
         return;
     }
@@ -505,9 +510,15 @@ pub fn dispatch(m: &mut Machine, id: u16) -> Result<(), String> {
         }
         Ok(())
     } else {
-        watch(m, &format!("before {name}"));
+        // the context strings only when watching: formatting at every
+        // call is slow on small machines
+        if watch_off().is_some() {
+            watch(m, &format!("before {name}"));
+        }
         let r = run_hook(m, i, f).map_err(|e| format!("{name}: {e}"));
-        watch(m, &format!("after {name}"));
+        if watch_off().is_some() {
+            watch(m, &format!("after {name}"));
+        }
         r
     }
 }

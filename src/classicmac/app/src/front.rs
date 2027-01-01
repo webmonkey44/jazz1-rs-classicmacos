@@ -24,8 +24,12 @@ pub struct Front {
     last_frame: u64,
     last_draw: Instant,
     last_events: Instant,
+    last_keys: Instant,
     last_flush: Instant,
     pumps: u32,
+    draws: u32,
+    t_draw: u64,
+    t_events: u64,
     looks: u32,
     trace_frame: u64,
     wall0: Instant,
@@ -107,8 +111,12 @@ impl Front {
             last_frame: 0,
             last_draw: now - Duration::from_secs(1),
             last_events: now,
+            last_keys: now,
             last_flush: now,
             pumps: 0,
+            draws: 0,
+            t_draw: 0,
+            t_events: 0,
             looks: 0,
             trace_frame: 0,
             wall0: now,
@@ -120,17 +128,33 @@ impl Front {
 
     /// One front-end step; called by the machine as its pump.
     pub unsafe fn pump(&mut self, m: &mut Machine, sound: &mut Sound) -> bool {
-        if self.last_events.elapsed() >= Duration::from_millis(15) {
-            self.last_events = Instant::now();
+        // the keyboard map is cheap; WaitNextEvent is not (it lets the
+        // other programs run), so it is called less often. keyDown
+        // events keep short presses in between.
+        if self.last_keys.elapsed() >= Duration::from_millis(15) {
+            self.last_keys = Instant::now();
             self.looks += 1;
-            self.events();
+            let t = Instant::now();
+            if self.last_events.elapsed() >= Duration::from_millis(100) {
+                self.last_events = Instant::now();
+                self.events();
+            }
             self.keyboard(m);
+            self.t_events += t.elapsed().as_micros() as u64;
         }
         self.pumps += 1;
         if TRACE && m.hw.vga.frame_count >= self.trace_frame + 210 {
             self.trace_frame = m.hw.vga.frame_count;
-            println!("now {:?}, wall {} ms, game {} ms, frames {}, pumps {}, looks {}", Instant::now(), self.wall0.elapsed().as_millis(), m.hw.now / 1_000_000, m.hw.vga.frame_count, self.pumps, self.looks);
+            println!("wall {} ms, game {} ms, frames {}, pumps {}, looks {}, draws {}: draw {} ms, events {} ms",
+                self.wall0.elapsed().as_millis(), m.hw.now / 1_000_000, m.hw.vga.frame_count, self.pumps, self.looks,
+                self.draws, self.t_draw / 1000, self.t_events / 1000);
             std::log::flush();
+            if self.trace_frame % 210 == 0 {
+                unsafe extern "C" {
+                    fn prof_dump();
+                }
+                prof_dump();
+            }
         }
         if self.last_flush.elapsed() >= Duration::from_secs(3) {
             self.last_flush = Instant::now();
@@ -149,7 +173,10 @@ impl Front {
         if m.hw.vga.frame_count != self.last_frame && self.last_draw.elapsed() >= Duration::from_millis(28) {
             self.last_frame = m.hw.vga.frame_count;
             self.last_draw = Instant::now();
+            let t = Instant::now();
             self.draw(m);
+            self.t_draw += t.elapsed().as_micros() as u64;
+            self.draws += 1;
         }
         self.quit
     }
@@ -227,7 +254,9 @@ impl Front {
         self.keys = k;
     }
 
-    unsafe fn draw(&mut self, m: &Machine) {
+    unsafe fn draw(&mut self, m: &mut Machine) {
+        // lazy VGA (boot.rs): the picture is made only for frames shown
+        m.hw.vga.render_if_stale();
         let f = &m.hw.vga.front;
         let pm = GetGWorldPixMap(self.gw);
         let base = GetPixBaseAddr(pm) as *mut u8;

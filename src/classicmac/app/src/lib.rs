@@ -12,6 +12,13 @@ mod boot;
 mod front;
 mod sound;
 
+unsafe extern "C" {
+    /// prof.c: the sampling profiler (no-ops unless JAZZ_MAC_PROFILE)
+    fn prof_start();
+    fn prof_stop();
+    fn prof_dump();
+}
+
 use macos_sys::*;
 
 /// Show a message and wait for a click or key.
@@ -64,6 +71,7 @@ pub extern "C" fn rust_main() -> i32 {
             alert(&format!("Cannot write the log: {e:?}"));
         }
         let mut sound = sound::Sound::new();
+        prof_start();
         HideCursor();
         let fp: *mut front::Front = &mut front;
         let sp: *mut sound::Sound = &mut sound;
@@ -78,6 +86,8 @@ pub extern "C" fn rust_main() -> i32 {
             }
         };
         m.pump = None;
+        prof_stop();
+        prof_dump();
         ShowCursor();
         println!("game ended at {:.1} s: exited {:?}, quit {}, front quit {}, result {:?}",
             m.hw.now as f64 / 1e9, m.exited, m.quit, (*fp).quit, r);

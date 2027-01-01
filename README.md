@@ -2,6 +2,10 @@
 > port made to run on Mac OS 7 to 9 (68k, PowerPC, Carbon), with a native
 > Toolbox back end in place of SDL2. Work in progress: see
 > [CLASSICMAC.md](CLASSICMAC.md). The desktop build is unchanged.
+>
+> **Too slow to use on most 68k Macs for now.** The 68k build runs, but
+> gameplay needs more CPU than a 68040 has; it is a test load for the
+> Rust toolchain, not yet a way to play. PowerPC builds are next.
 
 # Jazz Jackrabbit (1994, v1.3 incl. Holiday Hare) — SDL / Rust edition
 

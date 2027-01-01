@@ -69,6 +69,9 @@ pub fn boot(cfg: &Config) -> Result<Box<Machine>, String> {
         .map(|d| d.as_secs())
         .unwrap_or(0);
     let args = cfg.start_args().unwrap_or_default();
+    if !args.is_empty() {
+        println!("start: {args}");
+    }
     hle::setup(&mut m, &exe, &args).map_err(|e| format!("setup failed: {e}"))?;
     let fits = m.hle.build.map_or(true, |b| b.ported());
     if !fits {
@@ -86,6 +89,8 @@ pub fn boot(cfg: &Config) -> Result<Box<Machine>, String> {
         m.cpu.probe_armed = true;
     }
     m.each_ext(|e, m| e.on_start(m));
+    // make the picture only for the frames the window shows
+    m.hw.vga.lazy = true;
     m.trap = Some(jazz_game::port::trap);
     jazz_game::port::install(&mut m);
     Ok(m)
