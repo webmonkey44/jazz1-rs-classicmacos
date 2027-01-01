@@ -7,6 +7,16 @@ use shared::config::Config;
 use std::path::PathBuf;
 
 pub const GAME_DIR: &str = ".";
+/// If this file is in the folder: test mode, for comparing with the
+/// desktop build. The DOS clock starts where the desktop's headless
+/// runs start it, and every frame's hash goes to "jazz frames" (the
+/// format of --frame-hashes).
+pub const TEST_FILE: &str = "jazz test";
+pub const FRAMES_FILE: &str = "jazz frames";
+
+pub fn test_mode() -> bool {
+    std::path::Path::new(TEST_FILE).exists()
+}
 pub const SAVE_DIR: &str = "Saves";
 
 /// The game's settings: jazz.cfg in Saves, with what the Mac needs.
@@ -68,6 +78,11 @@ pub fn boot(cfg: &Config) -> Result<Box<Machine>, String> {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0);
+    if test_mode() {
+        m.hle.start_unix = 811_000_000; // as baseline's headless runs
+        m.hw.vga.frame_log = Some(Vec::new());
+        println!("test mode");
+    }
     let args = cfg.start_args().unwrap_or_default();
     if !args.is_empty() {
         println!("start: {args}");

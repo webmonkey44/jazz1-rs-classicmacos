@@ -10,6 +10,12 @@ use std::time::{Duration, Instant};
 /// log key changes and speed (game vs wall time) to "jazz log"
 const TRACE: bool = false;
 
+/// TRACE, or test mode
+fn tracing() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| TRACE || crate::boot::test_mode())
+}
+
 const W: i16 = 320;
 const H: i16 = 200;
 
@@ -27,6 +33,9 @@ pub struct Front {
     last_keys: Instant,
     last_flush: Instant,
     pumps: u32,
+    /// test mode: frame hash lines, and the frame count last saved
+    frames: Vec<(u64, u64)>,
+    frames_saved: u64,
     draws: u32,
     t_draw: u64,
     t_events: u64,
@@ -35,6 +44,8 @@ pub struct Front {
     wall0: Instant,
     virt0: u64,
     blank: bool,
+    /// the picture size last drawn
+    size: (usize, usize),
     pub quit: bool,
 }
 
@@ -114,6 +125,8 @@ impl Front {
             last_keys: now,
             last_flush: now,
             pumps: 0,
+            frames: Vec::new(),
+            frames_saved: 0,
             draws: 0,
             t_draw: 0,
             t_events: 0,
@@ -122,6 +135,7 @@ impl Front {
             wall0: now,
             virt0: 0,
             blank: true,
+            size: (0, 0),
             quit: false,
         })
     }
@@ -143,7 +157,20 @@ impl Front {
             self.t_events += t.elapsed().as_micros() as u64;
         }
         self.pumps += 1;
-        if TRACE && m.hw.vga.frame_count >= self.trace_frame + 210 {
+        if let Some(l) = m.hw.vga.frame_log.as_mut() {
+            for (n, h) in core::mem::take(l) {
+                // a frame rendered again replaces its hash (as on the desktop)
+                match self.frames.last_mut() {
+                    Some(last) if last.0 == n => last.1 = h,
+                    _ => self.frames.push((n, h)),
+                }
+            }
+            if m.hw.vga.frame_count >= self.frames_saved + 350 {
+                self.frames_saved = m.hw.vga.frame_count;
+                self.save_frames();
+            }
+        }
+        if tracing() && m.hw.vga.frame_count >= self.trace_frame + 210 {
             self.trace_frame = m.hw.vga.frame_count;
             println!("wall {} ms, game {} ms, frames {}, pumps {}, looks {}, draws {}: draw {} ms, events {} ms",
                 self.wall0.elapsed().as_millis(), m.hw.now / 1_000_000, m.hw.vga.frame_count, self.pumps, self.looks,
@@ -179,6 +206,20 @@ impl Front {
             self.draws += 1;
         }
         self.quit
+    }
+
+    /// Test mode: write the frame hashes so far.
+    pub fn save_frames(&self) {
+        use std::io::Write;
+        if let Ok(mut f) = std::fs::File::create(crate::boot::FRAMES_FILE) {
+            let mut t = String::with_capacity(self.frames.len() * 24);
+            for (n, h) in &self.frames {
+                use core::fmt::Write;
+                let _ = writeln!(t, "{} {:016x}", n, h);
+            }
+            let _ = f.write_all(t.as_bytes());
+            let _ = f.sync_all();
+        }
     }
 
     unsafe fn events(&mut self) {
@@ -247,7 +288,7 @@ impl Front {
                 m.hw.kbd.push(0xE0);
             }
             m.hw.kbd.push(if now { sc & 0x7F } else { sc | 0x80 });
-            if TRACE {
+            if tracing() {
                 println!("{:.2} key {i:02x} -> {sc:02x} {}", m.hw.now as f64 / 1e9, if now { "down" } else { "up" });
             }
         }
@@ -261,7 +302,9 @@ impl Front {
         let pm = GetGWorldPixMap(self.gw);
         let base = GetPixBaseAddr(pm) as *mut u8;
         let row = ((**pm).rowBytes & 0x3FFF) as usize;
-        if f.text_mode || f.width != W as usize || f.height != H as usize {
+        // any graphics picture that fits (gameplay is 320x199); text
+        // mode (only at the very end) is not shown
+        if f.text_mode || f.width > W as usize || f.height > H as usize {
             if !self.blank {
                 for y in 0..H as usize {
                     core::ptr::write_bytes(base.add(y * row), 0, W as usize);
@@ -269,17 +312,25 @@ impl Front {
                 self.pal = [0xFFFF_FFFF; 256];
                 self.set_palette(&[0; 256]);
                 self.blank = true;
+                self.size = (0, 0);
                 self.blit();
             }
             return;
+        }
+        if (f.width, f.height) != self.size {
+            // a new size: clear what the picture does not cover
+            self.size = (f.width, f.height);
+            for y in 0..H as usize {
+                core::ptr::write_bytes(base.add(y * row), 0, W as usize);
+            }
         }
         self.blank = false;
         if f.palette != self.pal {
             let p = f.palette;
             self.set_palette(&p);
         }
-        for y in 0..H as usize {
-            core::ptr::copy_nonoverlapping(f.pixels.as_ptr().add(y * W as usize), base.add(y * row), W as usize);
+        for y in 0..f.height {
+            core::ptr::copy_nonoverlapping(f.pixels.as_ptr().add(y * f.width), base.add(y * row), f.width);
         }
         self.blit();
     }

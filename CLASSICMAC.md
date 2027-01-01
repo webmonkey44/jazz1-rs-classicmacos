@@ -25,11 +25,22 @@ speed).
 
 ## Status
 
-- 68k: runs in Basilisk II (Quadra 650 ROM, 68040, Mac OS 7.6)
-  through the intro and menus, with keys, in 4 MB of game memory.
-  Too slow to use on most 68k Macs: the intro keeps up, but menus and
-  gameplay run at a fraction of real time on a 68040. No sound yet.
-- PowerPC and Carbon: not built yet.
+Checked against the desktop build frame by frame (test mode, below):
+
+| Build   | Tested on                              | Frames equal | Speed      |
+|---------|----------------------------------------|--------------|------------|
+| 68k     | Basilisk II, Quadra 650 ROM, OS 7.6    | 4550         | too slow   |
+| PowerPC | SheepShaver, 9500 ROM, OS 7.6          | 7349         | full speed |
+| Carbon  | QEMU mac99, OS 9.1 with CarbonLib      | 7000         | full speed |
+
+68k is too slow to use on most Macs: the intro keeps up on a 68040,
+menus and gameplay do not. No sound yet on any of them.
+
+Test mode: put an empty file "jazz test" in the game folder. The DOS
+clock then starts as in the desktop's headless runs, and every frame's
+hash goes to "jazz frames", in the format of the desktop's
+--frame-hashes. With `start_at = 1 1` in Saves/jazz.cfg on both sides
+the files must be equal.
 
 It found three Retro68 bugs so far (far branches, Elf2Mac data
 alignment, __sync_* argument sizes); see Rust/HISTORY.md in Retro68.

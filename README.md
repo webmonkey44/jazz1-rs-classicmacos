@@ -5,7 +5,9 @@
 >
 > **Too slow to use on most 68k Macs for now.** The 68k build runs, but
 > gameplay needs more CPU than a 68040 has; it is a test load for the
-> Rust toolchain, not yet a way to play. PowerPC builds are next.
+> Rust toolchain, not yet a way to play. The PowerPC and Carbon builds
+> run at full speed (no sound yet). All three match the desktop build
+> frame for frame.
 
 # Jazz Jackrabbit (1994, v1.3 incl. Holiday Hare) — SDL / Rust edition
 
