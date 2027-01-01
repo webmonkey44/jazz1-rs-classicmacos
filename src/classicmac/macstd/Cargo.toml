@@ -6,8 +6,8 @@ edition = "2024"
 description = "The part of std the JJ1 game uses, for Classic Mac OS (no std there)"
 
 [dependencies]
-macos-rt = { path = "../../../../../Retro68/Rust/macos-rt" }
-macos-sys = { path = "../../../../../Retro68/Rust/macos-sys" }
+macos-rt = { path = "../../../../Retro68/Rust/macos-rt" }
+macos-sys = { path = "../../../../Retro68/Rust/macos-sys" }
 hashbrown = { version = "0.17", default-features = false, features = ["default-hasher", "inline-more"] }
 
 [lints.rust]

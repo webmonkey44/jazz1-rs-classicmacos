@@ -6,6 +6,14 @@ Carbon. It is also the test load for the Rust support in Retro68
 the last frame, so a fault in the compiler or the runtime shows up
 quickly.
 
+## Building
+
+The Mac build needs the Rust-enabled Retro68
+(https://github.com/webmonkey44/Retro68, branch rust), checked out and
+built next to this repository as ../Retro68. The desktop build
+(cargo build --release) needs nothing extra and is the same as
+upstream's.
+
 ## Plan
 
 1. Measure what the game really needs. The emulated PC RAM is 64 MB
