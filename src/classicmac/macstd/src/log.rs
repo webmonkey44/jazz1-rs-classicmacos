@@ -30,17 +30,22 @@ pub fn write_fmt(a: fmt::Arguments<'_>) {
 }
 
 pub fn flush() {
+    let _ = try_flush();
+}
+
+/// flush, with the error if the log could not be written
+pub fn try_flush() -> crate::io::Result<()> {
     use crate::io::Write;
     let data = core::mem::take(&mut *BUF.lock().unwrap());
     if data.is_empty() {
-        return;
+        return Ok(());
     }
     // a new log at each start, then appended
     let first = !STARTED.swap(true, core::sync::atomic::Ordering::Relaxed);
     let mut o = crate::fs::OpenOptions::new();
     o.write(true).create(true);
     if first { o.truncate(true) } else { o.append(true) };
-    if let Ok(mut f) = o.open(LOG_FILE) {
-        let _ = f.write_all(&data);
-    }
+    let mut f = o.open(LOG_FILE)?;
+    f.write_all(&data)?;
+    f.sync_all()
 }

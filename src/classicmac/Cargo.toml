@@ -1,7 +1,7 @@
 # The Classic Mac OS build: its own workspace (core + alloc targets,
 # built by Retro68's CMake through rust_staticlib).
 [workspace]
-members = ["macstd", "check"]
+members = ["macstd", "check", "app"]
 resolver = "3"
 
 [profile.release]

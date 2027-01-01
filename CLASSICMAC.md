@@ -14,6 +14,26 @@ built next to this repository as ../Retro68. The desktop build
 (cargo build --release) needs nothing extra and is the same as
 upstream's.
 
+Configure src/classicmac/app with a Retro68 toolchain file, e.g.
+
+    cmake src/classicmac/app -DCMAKE_TOOLCHAIN_FILE=<toolchain>/m68k-apple-macos/cmake/retro68.toolchain.cmake
+    make
+
+Put Jazz.bin (MacBinary) in the folder with the game files. The
+game writes "jazz log" there (set TRACE in front.rs for keys and
+speed).
+
+## Status
+
+- 68k: runs in Basilisk II (Quadra 650 ROM, 68040, Mac OS 7.6)
+  through the intro and menus, with keys, in 4 MB of game memory.
+  Too slow: a third of real time in the intro, much less in busy
+  screens. No sound yet.
+- PowerPC and Carbon: not built yet.
+
+It found three Retro68 bugs so far (far branches, Elf2Mac data
+alignment, __sync_* argument sizes); see Rust/HISTORY.md in Retro68.
+
 ## Plan
 
 1. Measure what the game really needs. The emulated PC RAM is 64 MB

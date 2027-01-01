@@ -179,11 +179,17 @@ impl File {
     pub fn set_len(&self, n: u64) -> io::Result<()> {
         check(unsafe { mac::SetEOF(self.refnum, n as i32) })
     }
+    /// Write the volume's caches to disk, so the data lives through a
+    /// crash or a power cut.
     pub fn sync_all(&self) -> io::Result<()> {
-        Ok(())
+        let mut v: i16 = 0;
+        unsafe {
+            check(mac::GetVRefNum(self.refnum, &mut v))?;
+            check(mac::FlushVol(core::ptr::null(), v))
+        }
     }
     pub fn sync_data(&self) -> io::Result<()> {
-        Ok(())
+        self.sync_all()
     }
 }
 

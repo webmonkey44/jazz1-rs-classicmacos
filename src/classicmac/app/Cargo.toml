@@ -1,0 +1,19 @@
+[package]
+name = "jazzmac"
+version = "0.1.0"
+license = "GPL-3.0-only"
+edition = "2024"
+
+[lib]
+crate-type = ["staticlib"]
+path = "src/lib.rs"
+
+[dependencies]
+std = { package = "macstd", path = "../macstd" }
+macos-sys = { path = "../../../../Retro68/Rust/macos-sys" }
+jazz-shared = { path = "../../shared", features = ["classicmac"] }
+jazz-baseline = { path = "../../baseline", default-features = false, features = ["classicmac"] }
+jazz = { path = "../../final", default-features = false, features = ["classicmac"] }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(macos_carbon)', 'cfg(macos_sys_apple)'] }

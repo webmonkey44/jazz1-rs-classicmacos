@@ -51,6 +51,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "jazzmac"
+version = "0.1.0"
+dependencies = [
+ "jazz",
+ "jazz-baseline",
+ "jazz-shared",
+ "macos-sys",
+ "macstd",
+]
+
+[[package]]
 name = "macos-rt"
 version = "0.1.0"
 dependencies = [
