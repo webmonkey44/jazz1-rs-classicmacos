@@ -108,7 +108,7 @@ impl Hle {
             layout: Default::default(),
             game_dir,
             save_dir,
-            ext: Allocator::new(0x0020_0000, (crate::machine::RAM_SIZE as u32) - 0x0020_0000, 16),
+            ext: Allocator::new(crate::machine::EXT_BASE, crate::machine::RAM_SIZE as u32 - crate::machine::EXT_BASE, 16),
             dosmem: Allocator::new(0x0002_0000, 0x0009_F000 - 0x0002_0000, 16),
             files: (0..5).map(|_| None).collect(),
             dta: (0, 0),

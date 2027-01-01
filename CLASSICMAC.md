@@ -1,0 +1,44 @@
+# Classic Mac OS port (jazz1-rs-classicmacos)
+
+This fork runs the JJ1 Rust port on Mac OS 7 to 9: 68k, PowerPC and
+Carbon. It is also the test load for the Rust support in Retro68
+(webmonkey44/Retro68, branch rust). The game's behaviour is known to
+the last frame, so a fault in the compiler or the runtime shows up
+quickly.
+
+## Plan
+
+1. Measure what the game really needs. The emulated PC RAM is 64 MB
+   today; the Mac build gets only what the game touches.
+2. Split out SDL2. baseline gets an `sdl` feature (on by default);
+   the Mac build turns it off, together with libloading, threads and
+   the debug tools.
+3. A small `macstd` crate stands in for std on the Mac: fs on the
+   File Manager, time on TickCount/Microseconds, env always empty,
+   HashMap from hashbrown, println to a log file. The game code keeps
+   its `std::` paths (`extern crate macstd as std`).
+4. A native frontend, in place of SDL2:
+   - video: 320x200 8-bit GWorld, Palette Manager colours, CopyBits
+     into the window, 2x when the screen is large enough;
+   - sound: Sound Manager double buffer fed from the SB model;
+   - input: Event Manager key events turned into PC scancodes;
+   - pacing: Microseconds, where present, else TickCount.
+5. Build all three ways (68k, PPC, Carbon) with Retro68's
+   rust_staticlib. Test in Basilisk II, SheepShaver and the OS 9 VM
+   against the Linux build (logic-frame hashes).
+
+## Memory
+
+The Mac build must fit a normal partition. Steps, in order:
+
+- RAM_SIZE from the measured peak, not 64 MB.
+- No read map, coverage or trace buffers in the Mac build.
+- Game data read on demand where the original did.
+- Audio at 11 or 22 kHz mono on slow machines.
+
+## Rules
+
+- Game files (JAZZ.EXE and data) come from the user's own copy, as on
+  the other platforms. Nothing of the game ships.
+- Changes outside the Mac parts stay small, so the fork can merge
+  back.

@@ -1272,6 +1272,10 @@ pub fn run(integ: Integration) {
         eprintln!("wrote {} ({:.1}s at {} Hz)", p.display(), pcm.len() as f64 / 2.0 / rate as f64, rate);
     }
     (integ.report)(&mut m);
+    if std::env::var_os("JAZZ_MEMTOP").is_some() {
+        let top = m.hle.ext.peak;
+        eprintln!("memtop: ext allocator top {:#x} ({} KB), {} blocks", top, top / 1024, m.hle.ext.used.len());
+    }
     eprintln!("state hash: {:016x}", m.state_hash());
     if std::env::var("JAZZ_DUMPSTATE").is_ok() {
         std::fs::write(std::env::var("JAZZ_DUMPSTATE").unwrap(), &m.hw.ram[..0x1000000]).ok();

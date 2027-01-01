@@ -4,7 +4,7 @@
 # verified against the original in the same process).
 [workspace]
 members = ["src/shared", "src/baseline", "src/final"]
-exclude = ["jj2"]
+exclude = ["jj2", "src/classicmac"]
 resolver = "3"
 
 [profile.release]

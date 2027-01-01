@@ -1,0 +1,14 @@
+[package]
+name = "jazz-mac-check"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+path = "src/lib.rs"
+
+[dependencies]
+jazz-shared = { path = "../../shared", features = ["classicmac"] }
+jazz-baseline = { path = "../../baseline", default-features = false, features = ["classicmac"] }
+jazz = { path = "../../final", default-features = false, features = ["classicmac"] }

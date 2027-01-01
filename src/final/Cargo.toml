@@ -4,11 +4,27 @@ version = "0.5.3"
 license = "GPL-3.0-only"
 edition = "2024"
 
+[lib]
+name = "jazz_game"
+path = "lib.rs"
+
 [[bin]]
 name = "jazz"
 path = "main.rs"
+required-features = ["sdl"]
 
 [dependencies]
 jazz-shared = { path = "../shared" }
-jazz-baseline = { path = "../baseline" }
-rhai = "1.27.0"
+jazz-baseline = { path = "../baseline", default-features = false }
+rhai = { version = "1.27.0", optional = true }
+# Classic Mac OS: the std stand-in (see src/classicmac)
+std = { package = "macstd", path = "../classicmac/macstd", optional = true }
+
+[features]
+default = ["sdl", "lockstep", "mods"]
+sdl = ["jazz-baseline/sdl"]
+lockstep = ["jazz-baseline/lockstep"]
+# Rhai scripted mods
+mods = ["dep:rhai"]
+small-ram = ["jazz-baseline/small-ram"]
+classicmac = ["dep:std", "jazz-baseline/classicmac", "jazz-shared/classicmac"]

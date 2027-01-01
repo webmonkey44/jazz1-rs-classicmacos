@@ -6,7 +6,19 @@ use crate::gus::Gus;
 use crate::sb::{Dma, SoundBlaster};
 use crate::vga::Vga;
 
+/// Emulated PC memory. Over all 109 level and bonus maps the game's
+/// heap peaks at about 2 MB (world 31 level 2). small-ram (the Classic
+/// Mac build) starts that heap just above the HMA instead of at 2 MB and
+/// keeps 4 MB in all: the peak ends near 3.1 MB.
+#[cfg(not(feature = "small-ram"))]
 pub const RAM_SIZE: usize = 64 << 20;
+#[cfg(feature = "small-ram")]
+pub const RAM_SIZE: usize = 4 << 20;
+/// Start of the DPMI (extended memory) heap.
+#[cfg(not(feature = "small-ram"))]
+pub const EXT_BASE: u32 = 0x0020_0000;
+#[cfg(feature = "small-ram")]
+pub const EXT_BASE: u32 = 0x0011_0000;
 pub const RAM_MASK: usize = RAM_SIZE - 1;
 pub const LDT_SIZE: usize = 8192;
 /// Linear address of the HLE thunk area (inside conventional memory, never allocated).
@@ -246,7 +258,10 @@ impl Hw {
     #[cold]
     fn gone_hit(&self, a: u32, what: &str) -> ! {
         eprintln!("This part of the game still needs the original JAZZ.EXE: it {what} removed byte {a:#x} of the original code.\nRun with the game directory's JAZZ.EXE present (and without --data).");
-        crate::app::die(3)
+        #[cfg(feature = "sdl")]
+        crate::app::die(3);
+        #[cfg(not(feature = "sdl"))]
+        std::process::exit(3)
     }
     #[inline(always)]
     fn check_gone(&self, a: u32, n: usize, what: &str) {

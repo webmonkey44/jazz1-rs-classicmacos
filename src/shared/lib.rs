@@ -2,6 +2,15 @@
 //! the VGA display model, fonts, PNG output, configuration, the setup
 //! utility and its terminal front end, the widescreen view, logic hashing,
 //! the sound driver images of the Rust game.
+#![cfg_attr(feature = "classicmac", no_std, feature(prelude_import))]
+// Classic Mac OS: macstd stands in for std (see src/classicmac).
+#[cfg(feature = "classicmac")]
+#[prelude_import]
+#[allow(unused_imports)]
+use std::prelude::rust_2024::*;
+#[cfg(feature = "classicmac")]
+#[macro_use]
+extern crate std;
 pub mod config;
 pub mod drivers;
 pub mod swdata;

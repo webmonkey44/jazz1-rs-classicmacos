@@ -7,3 +7,10 @@ edition = "2024"
 [lib]
 name = "shared"
 path = "lib.rs"
+
+[dependencies]
+# Classic Mac OS: the std stand-in (core + alloc targets have no std)
+std = { package = "macstd", path = "../classicmac/macstd", optional = true }
+
+[features]
+classicmac = ["dep:std"]

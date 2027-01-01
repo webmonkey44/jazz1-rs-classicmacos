@@ -5,11 +5,13 @@ pub struct Allocator {
     free: Vec<(u32, u32)>, // (base, size), sorted
     pub used: std::collections::BTreeMap<u32, u32>,
     align: u32,
+    /// highest end address ever handed out
+    pub peak: u32,
 }
 
 impl Allocator {
     pub fn new(base: u32, size: u32, align: u32) -> Self {
-        Allocator { free: vec![(base, size)], used: Default::default(), align }
+        Allocator { free: vec![(base, size)], used: Default::default(), align, peak: 0 }
     }
     pub fn alloc(&mut self, size: u32) -> Option<u32> {
         let size = (size.max(1) + self.align - 1) & !(self.align - 1);
@@ -22,6 +24,7 @@ impl Allocator {
                     self.free[i] = (b + size, s - size);
                 }
                 self.used.insert(b, size);
+                self.peak = self.peak.max(b + size);
                 return Some(b);
             }
         }
@@ -54,6 +57,7 @@ impl Allocator {
         if new_size <= old {
             if new_size < old {
                 self.used.insert(base, new_size);
+                self.peak = self.peak.max(base + new_size);
                 let pos = self.free.partition_point(|&(b, _)| b < base);
                 self.free.insert(pos, (base + new_size, old - new_size));
                 self.coalesce_all();
@@ -67,6 +71,7 @@ impl Allocator {
             if s >= need {
                 if s == need { self.free.remove(i); } else { self.free[i] = (b + need, s - need); }
                 self.used.insert(base, new_size);
+                self.peak = self.peak.max(base + new_size);
                 return true;
             }
         }

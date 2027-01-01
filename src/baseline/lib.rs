@@ -3,17 +3,30 @@
 //! JAZZ.EXE. It is the reference the Rust game is verified against. Routine
 //! replacements plug in through `Machine`'s extension points (trap handler,
 //! port state, frame extensions); nothing here depends on the game port.
+#![cfg_attr(feature = "classicmac", no_std, feature(prelude_import))]
+// Classic Mac OS: macstd stands in for std (see src/classicmac).
+#[cfg(feature = "classicmac")]
+#[prelude_import]
+#[allow(unused_imports)]
+use std::prelude::rust_2024::*;
+#[cfg(feature = "classicmac")]
+#[macro_use]
+extern crate std;
 pub use shared::{config, drivers, swdata, filter, font, logic, png, setup, term, vga, wide};
 
 pub mod alloc;
+#[cfg(feature = "sdl")]
 pub mod app;
 pub mod cpu;
 pub mod debug;
 pub mod dlog;
+#[cfg(feature = "sdl")]
 pub mod frontend;
+#[cfg(feature = "sdl")]
 pub mod frontend_term;
 pub mod gus;
 pub mod hle;
+#[cfg(feature = "lockstep")]
 pub mod lockstep;
 pub mod machine;
 pub mod ne;

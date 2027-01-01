@@ -14,9 +14,21 @@ path = "main.rs"
 
 [dependencies]
 jazz-shared = { path = "../shared" }
-sdl2 = { version = "0.39.0", features = ["bundled", "static-link"] }
+sdl2 = { version = "0.39.0", features = ["bundled", "static-link"], optional = true }
+# Classic Mac OS: the std stand-in (see src/classicmac)
+std = { package = "macstd", path = "../classicmac/macstd", optional = true }
 
 # lockstep (a Linux dev tool) loads Unicorn at run time; libloading imports
 # SetThreadErrorMode (Windows 7+), so the rust9x (XP) builds go without it
 [target.'cfg(not(target_family = "rust9x"))'.dependencies]
-libloading = "0.9.1"
+libloading = { version = "0.9.1", optional = true }
+
+[features]
+default = ["sdl", "lockstep"]
+# the SDL2 window, sound and setup screen, and the terminal front end
+sdl = ["dep:sdl2"]
+# the Unicorn lockstep checker (Linux dev tool)
+lockstep = ["dep:libloading"]
+small-ram = []
+# Classic Mac OS: no std, no SDL, 4 MB of emulated RAM
+classicmac = ["dep:std", "small-ram", "jazz-shared/classicmac"]
